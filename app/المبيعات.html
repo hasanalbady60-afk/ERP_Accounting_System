@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>المبيعات - النظام المحاسبي</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, 'Cairo', sans-serif; background: #f0f2f5; min-height: 100vh; }
+        .top-bar {
+            background: #1e2a3a; color: white; padding: 15px 25px;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+        }
+        .back-home { background: #e74c3c; border: none; padding: 8px 20px; border-radius: 30px; color: white; cursor: pointer; font-weight: bold; }
+        .page-title { background: white; padding: 15px 25px; border-bottom: 1px solid #ddd; }
+        .page-title h1 { color: #2c3e50; font-size: 1.5rem; }
+        .sub-icons {
+            display: flex; justify-content: center; flex-wrap: wrap; gap: 25px;
+            padding: 40px 20px; max-width: 1200px; margin: auto;
+        }
+        .sub-card {
+            background: white; width: 200px; padding: 25px 15px; border-radius: 20px;
+            text-align: center; cursor: pointer; transition: all 0.2s;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08); border: 1px solid #e0e0e0;
+        }
+        .sub-card:hover { transform: translateY(-5px); border-color: #3498db; }
+        .sub-card .icon { font-size: 2.5rem; margin-bottom: 12px; }
+        .sub-card h3 { font-size: 1rem; color: #2c3e50; }
+        .sub-card p { font-size: 0.7rem; color: #7f8c8d; margin-top: 5px; }
+        @media (max-width: 768px) {
+            .sub-card { width: 160px; padding: 20px 10px; }
+            .sub-card .icon { font-size: 2rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="top-bar">
+        <h2>🛒 نظام المبيعات</h2>
+        <button class="back-home" onclick="window.location.href='الرئيسية.html'">🏠 الرئيسية</button>
+    </div>
+    <div class="page-title"><h1>📋 قائمة المبيعات</h1></div>
+    <div class="sub-icons">
+        <div class="sub-card" onclick="window.location.href='العملاء.html'"><div class="icon">👥</div><h3>العملاء</h3><p>إضافة • تعديل • حذف • قائمة العملاء</p></div>
+        <div class="sub-card" onclick="window.location.href='فاتورة_بيع.html'"><div class="icon">🧾</div><h3>فاتورة بيع</h3><p>إنشاء فاتورة بيع جديدة</p></div>
+        <div class="sub-card" onclick="window.location.href='مرتجع_بيع.html'"><div class="icon">🔄</div><h3>مرتجع بيع</h3><p>إنشاء مرتجع من عميل</p></div>
+        <div class="sub-card" onclick="window.location.href='الدفعات.html'"><div class="icon">💰</div><h3>الخزينة / الدفعات</h3><p>تسجيل دفعات • تعديل • طباعة إيصال</p></div>
+        <div class="sub-card" onclick="window.location.href='أرشيف_فواتير.html'"><div class="icon">📂</div><h3>أرشيف الفواتير</h3><p>عرض وتعديل فواتير البيع السابقة</p></div>
+        <div class="sub-card" onclick="window.location.href='أرشيف_مرتجعات.html'"><div class="icon">📁</div><h3>أرشيف المرتجعات</h3><p>عرض وتعديل مرتجعات البيع السابقة</p></div>
+        <div class="sub-card" onclick="window.location.href='كشف_حساب.html'"><div class="icon">📊</div><h3>كشف حساب عميل</h3><p>عرض حركات العميل ورصيده</p></div>
+        <div class="sub-card" onclick="window.location.href='أسعار_العملاء.html'"><div class="icon">🏷️</div><h3>أسعار العملاء</h3><p>تحديد سعر خاص لكل عميل لكل صنف</p></div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>العملاء - النظام المحاسبي</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, 'Cairo', sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1300px; margin: auto; background: white; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .top-bar { background: #1e2a3a; color: white; padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; }
+        .back-home { background: #e74c3c; border: none; padding: 8px 20px; border-radius: 30px; color: white; cursor: pointer; font-weight: bold; }
+        .page-title { background: white; padding: 15px 25px; border-bottom: 1px solid #ddd; }
+        .page-title h1 { color: #2c3e50; }
+        .content { padding: 25px; }
+        .card { background: white; border-radius: 20px; padding: 20px; margin-bottom: 30px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .form-grid { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; align-items: flex-end; }
+        .field { flex: 1; min-width: 150px; }
+        .field label { font-size: 12px; font-weight: bold; display: block; margin-bottom: 5px; color: #2c3e50; }
+        input, select, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 14px; }
+        button { background: #3498db; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #2980b9; }
+        .btn-success { background: #27ae60; }
+        .delete-btn { background: #e74c3c; padding: 5px 10px; font-size: 12px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background: #34495e; color: white; }
+        .search-row { background: #ecf0f1; padding: 15px; border-radius: 15px; margin-bottom: 20px; }
+        .late-badge { background: #e74c3c; color: white; padding: 3px 8px; border-radius: 20px; font-size: 11px; }
+        .warning-badge { background: #f39c12; color: white; padding: 3px 8px; border-radius: 20px; font-size: 11px; }
+        @media (max-width: 700px) { .form-grid { flex-direction: column; } th, td { font-size: 12px; padding: 6px; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="top-bar">
+        <h2>👥 إدارة العملاء</h2>
+        <button class="back-home" onclick="window.location.href='المبيعات.html'">↩️ رجوع</button>
+    </div>
+    <div class="page-title"><h1>👥 العملاء</h1></div>
+    <div class="content">
+        <div class="card">
+            <div class="search-row">
+                <div class="form-grid">
+                    <div class="field"><label>🔍 بحث بالكود</label><input type="number" id="searchCode" placeholder="أدخل كود العميل"></div>
+                    <div><button id="searchBtn">🔍 بحث</button></div>
+                    <div><button id="clearSearchBtn">🗑️ مسح البحث</button></div>
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="field"><label>🔢 كود العميل</label><input type="text" id="custCode" readonly style="background:#e8f0fe;"></div>
+                <div class="field"><label>📛 الاسم الحركي *</label><input type="text" id="custName" placeholder="مثال: أحمد"></div>
+                <div class="field"><label>📝 الاسم الكامل</label><input type="text" id="custFullName" placeholder="الاسم الرسمي الكامل"></div>
+            </div>
+            <div class="form-grid">
+                <div class="field"><label>📞 التليفون</label><input type="text" id="custPhone" placeholder="رقم التليفون"></div>
+                <div class="field"><label>📍 العنوان</label><input type="text" id="custAddress" placeholder="العنوان"></div>
+                <div class="field"><label>🆔 الرقم القومي</label><input type="text" id="custNationalId" placeholder="الرقم القومي"></div>
+            </div>
+            <div class="form-grid">
+                <div class="field"><label>💰 الرصيد الحالي</label><input type="text" id="custBalance" readonly style="background:#e8f0fe;"></div>
+                <div class="field"><label>📅 تاريخ آخر دفعة</label><input type="text" id="lastPaymentDate" readonly style="background:#e8f0fe;"></div>
+                <div class="field"><label>⏳ عدد الأيام منذ آخر دفعة</label><input type="text" id="daysSincePayment" readonly style="background:#e8f0fe;"></div>
+            </div>
+            <div class="form-grid">
+                <div><button id="saveCustomerBtn" class="btn-success">💾 حفظ</button></div>
+                <div><button id="clearCustomerBtn">🗑️ جديد</button></div>
+            </div>
+        </div>
+        <div class="card"><h3>📋 قائمة العملاء</h3><div style="overflow-x: auto;"><table id="customersTable"><thead><tr><th>الكود</th><th>الاسم</th><th>التليفون</th><th>الرصيد</th><th>آخر دفعة</th><th>عدد الأيام</th><th>الحالة</th><th>حذف</th></tr></thead><tbody id="customersBody"></tbody></table></div></div>
+    </div>
+</div>
+
+<script>
+    let customers = JSON.parse(localStorage.getItem('customers_system_v2') || '[]');
+
+    function daysSince(dateString) {
+        if (!dateString) return null;
+        const lastDate = new Date(dateString);
+        const today = new Date();
+        return Math.floor((today - lastDate) / (1000 * 60 * 60 * 24));
+    }
+
+    function getNextCustomerCode() {
+        if (customers.length === 0) return 1001;
+        return Math.max(...customers.map(c => c.code)) + 1;
+    }
+
+    function saveToLocal() {
+        localStorage.setItem('customers_system_v2', JSON.stringify(customers));
+    }
+
+    function loadCustomersTable() {
+        customers.forEach(c => { if (c.lastPaymentDate) c.daysSinceLastPayment = daysSince(c.lastPaymentDate); });
+        const tbody = document.getElementById('customersBody');
+        tbody.innerHTML = '';
+        customers.forEach(cust => {
+            const row = tbody.insertRow();
+            row.insertCell(0).innerText = cust.code;
+            row.insertCell(1).innerText = cust.name;
+            row.insertCell(2).innerText = cust.phone || '-';
+            row.insertCell(3).innerText = (cust.balance || 0).toFixed(2);
+            row.insertCell(4).innerText = cust.lastPaymentDate || 'لا توجد دفعات';
+            const daysCell = row.insertCell(5);
+            daysCell.innerText = (cust.daysSinceLastPayment !== null && cust.daysSinceLastPayment !== undefined) ? cust.daysSinceLastPayment : '-';
+            const statusCell = row.insertCell(6);
+            if (cust.balance > 0) {
+                if (cust.daysSinceLastPayment >= 7) statusCell.innerHTML = '<span class="late-badge">⚠️ مطالبة</span>';
+                else if (cust.daysSinceLastPayment >= 3) statusCell.innerHTML = '<span class="warning-badge">⚡ متأخر</span>';
+                else statusCell.innerHTML = '<span style="color:#27ae60;">✓ عادي</span>';
+            } else statusCell.innerHTML = '<span style="color:#7f8c8d;">-</span>';
+            const delCell = row.insertCell(7);
+            const delBtn = document.createElement('button');
+            delBtn.innerText = 'حذف';
+            delBtn.className = 'delete-btn';
+            delBtn.onclick = () => {
+                if (confirm(`حذف العميل ${cust.name}؟`)) {
+                    customers = customers.filter(c => c.id !== cust.id);
+                    saveToLocal();
+                    loadCustomersTable();
+                    if (document.getElementById('custCode').value == cust.code) clearForm();
+                }
+            };
+            delCell.appendChild(delBtn);
+        });
+        if (customers.length === 0) {
+            const row = tbody.insertRow();
+            const td = row.insertCell(0);
+            td.colSpan = 8;
+            td.innerText = 'لا يوجد عملاء';
+            td.style.textAlign = 'center';
+        }
+    }
+
+    function fillForm(customer) {
+        document.getElementById('custCode').value = customer.code;
+        document.getElementById('custName').value = customer.name;
+        document.getElementById('custFullName').value = customer.fullName || '';
+        document.getElementById('custPhone').value = customer.phone || '';
+        document.getElementById('custAddress').value = customer.address || '';
+        document.getElementById('custNationalId').value = customer.nationalId || '';
+        document.getElementById('custBalance').value = (customer.balance || 0).toFixed(2);
+        document.getElementById('lastPaymentDate').value = customer.lastPaymentDate || '';
+        document.getElementById('daysSincePayment').value = (customer.daysSinceLastPayment !== null && customer.daysSinceLastPayment !== undefined) ? customer.daysSinceLastPayment : '';
+    }
+
+    function saveCustomer() {
+        const name = document.getElementById('custName').value.trim();
+        if (!name) { alert('الاسم الحركي مطلوب'); return; }
+        const code = parseInt(document.getElementById('custCode').value);
+        const existing = customers.find(c => c.code === code);
+        const customerData = {
+            id: existing ? existing.id : Date.now(),
+            code, name,
+            fullName: document.getElementById('custFullName').value,
+            phone: document.getElementById('custPhone').value,
+            address: document.getElementById('custAddress').value,
+            nationalId: document.getElementById('custNationalId').value,
+            balance: existing ? existing.balance : 0,
+            lastPaymentDate: existing ? existing.lastPaymentDate : null,
+            daysSinceLastPayment: existing ? existing.daysSinceLastPayment : null
+        };
+        if (existing) { customers = customers.map(c => c.code === code ? customerData : c); alert('تم التحديث'); }
+        else { customers.push(customerData); alert(`تمت الإضافة بكود ${code}`); }
+        saveToLocal();
+        loadCustomersTable();
+        clearForm();
+    }
+
+    function clearForm() {
+        document.getElementById('custCode').value = getNextCustomerCode();
+        document.getElementById('custName').value = '';
+        document.getElementById('custFullName').value = '';
+        document.getElementById('custPhone').value = '';
+        document.getElementById('custAddress').value = '';
+        document.getElementById('custNationalId').value = '';
+        document.getElementById('custBalance').value = '';
+        document.getElementById('lastPaymentDate').value = '';
+        document.getElementById('daysSincePayment').value = '';
+        document.getElementById('searchCode').value = '';
+    }
+
+    function searchCustomer() {
+        const code = parseInt(document.getElementById('searchCode').value);
+        if (!code) { alert('أدخل كود العميل'); return; }
+        const customer = customers.find(c => c.code === code);
+        if (customer) fillForm(customer);
+        else alert('العميل غير موجود');
+    }
+
+    document.getElementById('saveCustomerBtn').onclick = saveCustomer;
+    document.getElementById('clearCustomerBtn').onclick = clearForm;
+    document.getElementById('searchBtn').onclick = searchCustomer;
+    document.getElementById('clearSearchBtn').onclick = () => { document.getElementById('searchCode').value = ''; clearForm(); };
+
+    window.onload = () => {
+        if (customers.length === 0) {
+            customers.push({ id: 1, code: 1001, name: 'أحمد', fullName: 'أحمد محمد', phone: '01001234567', address: 'القاهرة', nationalId: '', balance: 500, lastPaymentDate: '2025-01-01', daysSinceLastPayment: 19 });
+            customers.push({ id: 2, code: 1002, name: 'محمد', fullName: 'محمد علي', phone: '01007654321', address: 'الجيزة', nationalId: '', balance: 200, lastPaymentDate: '2025-01-15', daysSinceLastPayment: 5 });
+            saveToLocal();
+        }
+        clearForm();
+        loadCustomersTable();
+    };
+</script>
+</body>
+</html>

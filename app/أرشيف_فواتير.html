@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>أرشيف الفواتير - النظام المحاسبي</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, 'Cairo', sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1300px; margin: auto; background: white; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .top-bar { background: #1e2a3a; color: white; padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; }
+        .back-home { background: #e74c3c; border: none; padding: 8px 20px; border-radius: 30px; color: white; cursor: pointer; font-weight: bold; }
+        .page-title { background: white; padding: 15px 25px; border-bottom: 1px solid #ddd; }
+        .page-title h1 { color: #2c3e50; }
+        .content { padding: 25px; }
+        .form-grid { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; align-items: flex-end; }
+        .field { flex: 1; min-width: 200px; }
+        .field label { font-size: 12px; font-weight: bold; display: block; margin-bottom: 5px; color: #2c3e50; }
+        input, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 14px; }
+        button { background: #3498db; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #2980b9; }
+        .btn-warning { background: #f39c12; }
+        .btn-success { background: #27ae60; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background: #34495e; color: white; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background: white; border-radius: 16px; max-width: 700px; width: 90%; max-height: 80vh; overflow-y: auto; padding: 20px; }
+        @media (max-width: 700px) { .form-grid { flex-direction: column; } th, td { font-size: 12px; padding: 6px; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="top-bar">
+        <h2>📂 أرشيف فواتير البيع</h2>
+        <button class="back-home" onclick="window.location.href='المبيعات.html'">↩️ رجوع</button>
+    </div>
+    <div class="page-title"><h1>📂 أرشيف فواتير البيع</h1></div>
+    <div class="content">
+        <div class="form-grid">
+            <div class="field"><label>🔍 بحث برقم الفاتورة</label><input type="text" id="searchNum" placeholder="أدخل رقم الفاتورة"></div>
+            <div><button id="searchBtn" class="btn-warning">🔍 بحث</button></div>
+            <div><button id="refreshBtn">🔄 عرض الكل</button></div>
+        </div>
+        <div style="overflow-x: auto;">
+            <table id="invoicesTable">
+                <thead>
+                    <tr><th>رقم الفاتورة</th><th>التاريخ</th><th>العميل</th><th>الإجمالي</th><th>تعديل</th><th>طباعة</th></tr>
+                </thead>
+                <tbody id="invoicesBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="detailsModal" class="modal">
+    <div class="modal-content">
+        <h3 id="modalTitle">تفاصيل الفاتورة</h3>
+        <div id="modalContent"></div>
+        <div style="margin-top:20px; display:flex; gap:10px; justify-content:center;">
+            <button id="closeModal" class="btn-danger">إغلاق</button>
+            <button id="printModal" class="btn-success">🖨️ طباعة</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let customers = JSON.parse(localStorage.getItem('customers_system_v2') || '[]');
+    let products = JSON.parse(localStorage.getItem('products_demo') || '[]');
+    let sizes = JSON.parse(localStorage.getItem('sizes_demo') || '[]');
+    let invoices = JSON.parse(localStorage.getItem('sales_invoices') || '[]');
+    let currentPrintId = null;
+
+    function loadInvoices(filterNum = null) {
+        const tbody = document.getElementById('invoicesBody');
+        tbody.innerHTML = '';
+        let filtered = invoices;
+        if (filterNum) filtered = invoices.filter(i => i.invoiceNum == filterNum);
+        const sorted = [...filtered].sort((a,b) => b.invoiceNum - a.invoiceNum);
+        for (let inv of sorted) {
+            const customer = customers.find(c => c.id === inv.customerId);
+            const row = tbody.insertRow();
+            row.insertCell(0).innerText = inv.invoiceNum;
+            row.insertCell(1).innerText = inv.date;
+            row.insertCell(2).innerText = customer?.name || '-';
+            row.insertCell(3).innerText = inv.total.toFixed(2);
+            const editCell = row.insertCell(4);
+            const editBtn = document.createElement('button');
+            editBtn.innerText = '✏️ تعديل';
+            editBtn.style.background = '#f39c12';
+            editBtn.onclick = () => { localStorage.setItem('editInvoice', JSON.stringify(inv)); window.location.href = 'فاتورة_بيع.html'; };
+            editCell.appendChild(editBtn);
+            const printCell = row.insertCell(5);
+            const printBtn = document.createElement('button');
+            printBtn.innerText = '🖨️ طباعة';
+            printBtn.style.background = '#16a085';
+            printBtn.onclick = () => showDetails(inv.id);
+            printCell.appendChild(printBtn);
+        }
+        if (sorted.length === 0) {
+            const row = tbody.insertRow();
+            const td = row.insertCell(0);
+            td.colSpan = 6;
+            td.innerText = 'لا توجد فواتير';
+            td.style.textAlign = 'center';
+        }
+    }
+
+    function showDetails(invoiceId) {
+        const inv = invoices.find(i => i.id === invoiceId);
+        if (!inv) return;
+        const customer = customers.find(c => c.id === inv.customerId);
+        let itemsHtml = '<table border="1"><thead><tr><th>الصنف</th><th>المقاس</th><th>العدد</th><th>سعر المتر</th><th>الإجمالي</th></tr></thead><tbody>';
+        for (let item of inv.items) {
+            const prod = products.find(p => p.code == item.productCode);
+            const size = sizes.find(s => s.id == item.sizeId);
+            itemsHtml += `<tr><td colspan="1">${prod?.name || '-'}</td><td colspan="1">${size?.sizeName || '-'}</td><td colspan="1">${item.quantity}</td><td colspan="1">${item.price.toFixed(2)}</td><td colspan="1">${item.total.toFixed(2)}</td></tr>`;
+        }
+        itemsHtml += '</tbody></table>';
+        document.getElementById('modalTitle').innerHTML = `🧾 تفاصيل الفاتورة ${inv.invoiceNum}`;
+        document.getElementById('modalContent').innerHTML = `<p><strong>التاريخ:</strong> ${inv.date}</p><p><strong>العميل:</strong> ${customer?.name || '-'}</p><p><strong>الإجمالي:</strong> ${inv.total.toFixed(2)}</p>${itemsHtml}`;
+        document.getElementById('detailsModal').style.display = 'flex';
+        currentPrintId = inv.id;
+    }
+
+    function printInvoice() {
+        const inv = invoices.find(i => i.id === currentPrintId);
+        if (!inv) return;
+        const customer = customers.find(c => c.id === inv.customerId);
+        let itemsHtml = '';
+        for (let item of inv.items) {
+            const prod = products.find(p => p.code == item.productCode);
+            const size = sizes.find(s => s.id == item.sizeId);
+            itemsHtml += `<tr><td colspan="1">${prod?.name || '-'}</td><td colspan="1">${size?.sizeName || '-'}</td><td colspan="1">${item.quantity}</td><td colspan="1">${item.price.toFixed(2)}</td><td colspan="1">${item.total.toFixed(2)}</td></tr>`;
+        }
+        const printContent = `<html dir="rtl"><head><title>فاتورة ${inv.invoiceNum}</title><style>body{font-family:Tahoma;padding:20px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #ddd;padding:8px;text-align:center;}th{background:#34495e;color:white;}</style></head><body><h2>فاتورة مبيعات</h2><p>رقم: ${inv.invoiceNum} | التاريخ: ${inv.date}</p><p>العميل: ${customer?.name || '-'}</p><table border="1"><thead><tr><th>الصنف</th><th>المقاس</th><th>العدد</th><th>سعر المتر</th><th>الإجمالي</th></tr></thead><tbody>${itemsHtml}</tbody></table><h3>الإجمالي: ${inv.total.toFixed(2)}</h3></body></html>`;
+        const w = window.open('', '_blank');
+        w.document.write(printContent);
+        w.document.close();
+        w.print();
+    }
+
+    document.getElementById('searchBtn').onclick = () => {
+        const num = document.getElementById('searchNum').value;
+        if (!num) { alert('أدخل رقم الفاتورة'); return; }
+        loadInvoices(parseInt(num));
+    };
+    document.getElementById('refreshBtn').onclick = () => { document.getElementById('searchNum').value = ''; loadInvoices(); };
+    document.getElementById('closeModal').onclick = () => { document.getElementById('detailsModal').style.display = 'none'; };
+    document.getElementById('printModal').onclick = printInvoice;
+
+    window.onload = () => { loadInvoices(); };
+</script>
+</body>
+</html>

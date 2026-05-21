@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>كشف حساب عميل - النظام المحاسبي</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, 'Cairo', sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1300px; margin: auto; background: white; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .top-bar { background: #1e2a3a; color: white; padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; }
+        .back-home { background: #e74c3c; border: none; padding: 8px 20px; border-radius: 30px; color: white; cursor: pointer; font-weight: bold; }
+        .page-title { background: white; padding: 15px 25px; border-bottom: 1px solid #ddd; }
+        .page-title h1 { color: #2c3e50; }
+        .content { padding: 25px; }
+        .form-grid { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; align-items: flex-end; }
+        .field { flex: 1; min-width: 150px; }
+        .field label { font-size: 12px; font-weight: bold; display: block; margin-bottom: 5px; color: #2c3e50; }
+        select, input, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 14px; }
+        button { background: #3498db; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #2980b9; }
+        .btn-success { background: #27ae60; }
+        .btn-print { background: #16a085; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background: #34495e; color: white; }
+        .positive { color: #27ae60; font-weight: bold; }
+        .negative { color: #e74c3c; font-weight: bold; }
+        .customer-info { background: #e8f0fe; padding: 15px; border-radius: 10px; margin-bottom: 20px; display: flex; justify-content: space-between; flex-wrap: wrap; }
+        @media (max-width: 700px) { .form-grid { flex-direction: column; } th, td { font-size: 12px; padding: 6px; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="top-bar">
+        <h2>📊 كشف حساب عميل</h2>
+        <button class="back-home" onclick="window.location.href='المبيعات.html'">↩️ رجوع</button>
+    </div>
+    <div class="page-title"><h1>📊 كشف حساب عميل</h1></div>
+    <div class="content">
+        <div class="form-grid">
+            <div class="field"><label>👤 اختر العميل</label><select id="customerSelect"></select></div>
+            <div class="field"><label>📅 من تاريخ</label><input type="date" id="fromDate"></div>
+            <div class="field"><label>📅 إلى تاريخ</label><input type="date" id="toDate"></div>
+            <div><button id="showBtn" class="btn-success">🔍 عرض</button></div>
+            <div><button id="printBtn" class="btn-print">🖨️ طباعة</button></div>
+        </div>
+        <div id="customerInfo" class="customer-info" style="display:none;">
+            <div><strong>اسم العميل:</strong> <span id="custName"></span></div>
+            <div><strong>الكود:</strong> <span id="custCode"></span></div>
+            <div><strong>الرصيد الافتتاحي:</strong> <span id="openingBalance"></span></div>
+            <div><strong>الرصيد الحالي:</strong> <span id="currentBalance"></span></div>
+        </div>
+        <div style="overflow-x: auto;">
+            <table id="statementTable">
+                <thead>
+                    <tr><th>التاريخ</th><th>نوع الحركة</th><th>رقم المستند</th><th>المبلغ</th><th>الرصيد بعد</th><th>الملاحظات</th></tr>
+                </thead>
+                <tbody id="statementBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    let customers = JSON.parse(localStorage.getItem('customers_system_v2') || '[]');
+    let invoices = JSON.parse(localStorage.getItem('sales_invoices') || '[]');
+    let returns = JSON.parse(localStorage.getItem('sales_returns') || '[]');
+    let payments = JSON.parse(localStorage.getItem('payments_data') || '[]');
+    let currentCustomer = null;
+
+    function loadCustomers() {
+        const select = document.getElementById('customerSelect');
+        select.innerHTML = '<option value="">-- اختر عميل --</option>';
+        customers.forEach(c => {
+            select.innerHTML += `<option value="${c.id}" data-balance="${c.balance || 0}">${c.code} - ${c.name} (الرصيد: ${(c.balance || 0).toFixed(2)})</option>`;
+        });
+    }
+
+    function getOpeningBalance(customerId, fromDate) {
+        let balance = 0;
+        invoices.filter(i => i.customerId === customerId && i.date < fromDate).forEach(i => balance += i.total);
+        returns.filter(r => r.customerId === customerId && r.date < fromDate).forEach(r => balance -= r.total);
+        payments.filter(p => p.customerId === customerId && p.date < fromDate).forEach(p => balance -= p.amount);
+        return balance;
+    }
+
+    function showStatement() {
+        const customerId = parseInt(document.getElementById('customerSelect').value);
+        if (!customerId) { alert('اختر عميلاً'); return; }
+        const fromDate = document.getElementById('fromDate').value;
+        const toDate = document.getElementById('toDate').value;
+        if (!fromDate || !toDate) { alert('اختر تاريخ البداية والنهاية'); return; }
+        currentCustomer = customers.find(c => c.id === customerId);
+        let transactions = [];
+        let netPeriod = 0;
+        invoices.filter(i => i.customerId === customerId && i.date >= fromDate && i.date <= toDate).forEach(inv => {
+            transactions.push({ date: inv.date, type: 'فاتورة بيع', docNum: `INV-${inv.invoiceNum}`, amount: inv.total, isPositive: true, notes: '' });
+            netPeriod += inv.total;
+        });
+        returns.filter(r => r.customerId === customerId && r.date >= fromDate && r.date <= toDate).forEach(ret => {
+            transactions.push({ date: ret.date, type: 'مرتجع بيع', docNum: `RET-${ret.returnNum}`, amount: ret.total, isPositive: false, notes: '' });
+            netPeriod -= ret.total;
+        });
+        payments.filter(p => p.customerId === customerId && p.date >= fromDate && p.date <= toDate).forEach(pay => {
+            transactions.push({ date: pay.date, type: 'دفعة نقدية', docNum: `PAY-${pay.docNum}`, amount: pay.amount, isPositive: false, notes: pay.notes || '' });
+            netPeriod -= pay.amount;
+        });
+        transactions.sort((a,b) => new Date(a.date) - new Date(b.date));
+        const openingBalance = getOpeningBalance(customerId, fromDate);
+        const currentBalance = openingBalance + netPeriod;
+        document.getElementById('customerInfo').style.display = 'flex';
+        document.getElementById('custName').innerText = currentCustomer.name;
+        document.getElementById('custCode').innerText = currentCustomer.code;
+        document.getElementById('openingBalance').innerHTML = `<span class="${openingBalance >= 0 ? 'positive' : 'negative'}">${openingBalance.toFixed(2)}</span>`;
+        document.getElementById('currentBalance').innerHTML = `<span class="${currentBalance >= 0 ? 'positive' : 'negative'}">${currentBalance.toFixed(2)}</span>`;
+        const tbody = document.getElementById('statementBody');
+        tbody.innerHTML = '';
+        let row = tbody.insertRow();
+        row.insertCell(0).innerText = fromDate;
+        row.insertCell(1).innerText = 'رصيد افتتاحي';
+        row.insertCell(2).innerText = '-';
+        row.insertCell(3).innerHTML = `<span class="${openingBalance >= 0 ? 'positive' : 'negative'}">${openingBalance.toFixed(2)}</span>`;
+        row.insertCell(4).innerHTML = `<span class="${openingBalance >= 0 ? 'positive' : 'negative'}">${openingBalance.toFixed(2)}</span>`;
+        row.insertCell(5).innerText = '-';
+        let runningBalance = openingBalance;
+        for (let t of transactions) {
+            runningBalance += t.isPositive ? t.amount : -t.amount;
+            const row = tbody.insertRow();
+            row.insertCell(0).innerText = t.date;
+            row.insertCell(1).innerText = t.type;
+            row.insertCell(2).innerText = t.docNum;
+            row.insertCell(3).innerHTML = `<span class="${t.isPositive ? 'positive' : 'negative'}">${t.isPositive ? '+' : '-'} ${t.amount.toFixed(2)}</span>`;
+            row.insertCell(4).innerHTML = `<span class="${runningBalance >= 0 ? 'positive' : 'negative'}">${runningBalance.toFixed(2)}</span>`;
+            row.insertCell(5).innerText = t.notes || '-';
+        }
+        if (transactions.length === 0) {
+            const row = tbody.insertRow();
+            const td = row.insertCell(0);
+            td.colSpan = 6;
+            td.innerText = 'لا توجد حركات في هذه الفترة';
+            td.style.textAlign = 'center';
+        }
+    }
+
+    function printStatement() {
+        if (!currentCustomer) { alert('عرض كشف الحساب أولاً'); return; }
+        const fromDate = document.getElementById('fromDate').value;
+        const toDate = document.getElementById('toDate').value;
+        const tableContent = document.getElementById('statementTable').cloneNode(true);
+        const customerInfoHtml = document.getElementById('customerInfo').innerHTML;
+        const printContent = `<html dir="rtl"><head><title>كشف حساب ${currentCustomer.name}</title><style>body{font-family:Tahoma;padding:20px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #ddd;padding:8px;text-align:center;}th{background:#34495e;color:white;}.positive{color:#27ae60;}.negative{color:#e74c3c;}</style></head><body><h2>كشف حساب عميل</h2><p>من ${fromDate} إلى ${toDate}</p><div class="customer-info">${customerInfoHtml}</div>${tableContent.outerHTML}<div style="margin-top:20px;text-align:center;">تم الطباعة في ${new Date().toLocaleString()}</div></body></html>`;
+        const w = window.open('', '_blank');
+        w.document.write(printContent);
+        w.document.close();
+        w.print();
+    }
+
+    document.getElementById('showBtn').onclick = showStatement;
+    document.getElementById('printBtn').onclick = printStatement;
+
+    window.onload = () => {
+        loadCustomers();
+        document.getElementById('fromDate').value = '2025-01-01';
+        document.getElementById('toDate').value = new Date().toISOString().split('T')[0];
+    };
+</script>
+</body>
+</html>

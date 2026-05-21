@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>أسعار العملاء - النظام المحاسبي</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, 'Cairo', sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1300px; margin: auto; background: white; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .top-bar { background: #1e2a3a; color: white; padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; }
+        .back-home { background: #e74c3c; border: none; padding: 8px 20px; border-radius: 30px; color: white; cursor: pointer; font-weight: bold; }
+        .page-title { background: white; padding: 15px 25px; border-bottom: 1px solid #ddd; }
+        .page-title h1 { color: #2c3e50; }
+        .content { padding: 25px; }
+        .form-grid { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; align-items: flex-end; }
+        .field { flex: 1; min-width: 200px; }
+        .field label { font-size: 12px; font-weight: bold; display: block; margin-bottom: 5px; color: #2c3e50; }
+        select, input, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 14px; }
+        button { background: #3498db; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #2980b9; }
+        .btn-success { background: #27ae60; }
+        .btn-warning { background: #f39c12; }
+        .btn-print { background: #16a085; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background: #34495e; color: white; }
+        .price-input { width: 120px; padding: 6px; text-align: center; }
+        .default-price { color: #7f8c8d; }
+        .customer-info { background: #e8f0fe; padding: 10px 15px; border-radius: 10px; margin-bottom: 20px; display: inline-block; }
+        .search-row { background: #ecf0f1; padding: 15px; border-radius: 15px; margin-bottom: 20px; }
+        @media (max-width: 700px) { .form-grid { flex-direction: column; } th, td { font-size: 12px; padding: 6px; } .price-input { width: 90px; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="top-bar">
+        <h2>🏷️ أسعار العملاء</h2>
+        <button class="back-home" onclick="window.location.href='المبيعات.html'">↩️ رجوع</button>
+    </div>
+    <div class="page-title"><h1>🏷️ تحديد أسعار خاصة للعملاء</h1></div>
+    <div class="content">
+        <div class="search-row">
+            <div class="form-grid">
+                <div class="field"><label>🔍 بحث عن عميل (كود أو اسم)</label><input type="text" id="searchCustomerInput" placeholder="أدخل كود أو اسم العميل"></div>
+                <div><button id="searchCustomerBtn" class="btn-warning">🔍 بحث</button></div>
+                <div><button id="resetCustomerBtn">🗑️ عرض الكل</button></div>
+            </div>
+        </div>
+        <div class="form-grid">
+            <div class="field"><label>👤 اختر العميل</label><select id="customerSelect"></select></div>
+            <div><button id="loadBtn" class="btn-warning">🔍 تحميل الأسعار</button></div>
+            <div><button id="saveBtn" class="btn-success">💾 حفظ الكل</button></div>
+            <div><button id="printBtn" class="btn-print">🖨️ طباعة</button></div>
+        </div>
+        <div class="form-grid">
+            <div class="field"><label>🔍 بحث عن صنف</label><input type="text" id="searchProductInput" placeholder="أدخل اسم الصنف"></div>
+            <div><button id="searchProductBtn" class="btn-warning">🔍 بحث</button></div>
+            <div><button id="resetProductBtn">🗑️ عرض الكل</button></div>
+        </div>
+        <div id="customerInfo" class="customer-info" style="display:none;">
+            <strong>العميل الحالي:</strong> <span id="currentCustomerName"></span> (كود: <span id="currentCustomerCode"></span>)
+        </div>
+        <div style="overflow-x: auto;">
+            <table id="pricesTable">
+                <thead>
+                    <tr><th>الصنف</th><th>المقاس</th><th>السعر الافتراضي</th><th>السعر الخاص</th></tr>
+                </thead>
+                <tbody id="pricesBody"></tbody>
+            </table>
+        </div>
+        <div style="margin-top:20px; text-align:center; color:#7f8c8d; font-size:12px;">💡 اترك خانة السعر الخاص فارغة لاستخدام السعر الافتراضي</div>
+    </div>
+</div>
+
+<script>
+    let customers = JSON.parse(localStorage.getItem('customers_system_v2') || '[]');
+    let products = JSON.parse(localStorage.getItem('products_demo') || '[]');
+    let sizes = JSON.parse(localStorage.getItem('sizes_demo') || '[]');
+    let customerPrices = JSON.parse(localStorage.getItem('customer_prices') || '[]');
+    let currentCustomerId = null;
+    let currentProductFilter = '';
+
+    function loadCustomers(filterText = '') {
+        const select = document.getElementById('customerSelect');
+        let filtered = customers;
+        if (filterText) filtered = customers.filter(c => c.code.toString().includes(filterText) || c.name.toLowerCase().includes(filterText.toLowerCase()));
+        select.innerHTML = '<option value="">-- اختر عميل --</option>';
+        filtered.forEach(c => { select.innerHTML += `<option value="${c.id}">${c.code} - ${c.name}</option>`; });
+    }
+
+    function getCustomerPrice(customerId, sizeId) {
+        const cp = customerPrices.find(cp => cp.customerId == customerId && cp.sizeId == sizeId);
+        return cp ? cp.price : null;
+    }
+
+    function setCustomerPrice(customerId, sizeId, price) {
+        const idx = customerPrices.findIndex(cp => cp.customerId == customerId && cp.sizeId == sizeId);
+        if (price !== null && price !== '' && !isNaN(parseFloat(price)) && parseFloat(price) > 0) {
+            const newPrice = parseFloat(price);
+            if (idx !== -1) customerPrices[idx].price = newPrice;
+            else customerPrices.push({ id: Date.now(), customerId, sizeId, price: newPrice });
+        } else {
+            if (idx !== -1) customerPrices.splice(idx, 1);
+        }
+    }
+
+    function loadPricesTable(productFilter = '') {
+        const customerId = parseInt(document.getElementById('customerSelect').value);
+        if (!customerId) { alert('اختر عميلاً أولاً'); return; }
+        currentCustomerId = customerId;
+        const customer = customers.find(c => c.id === customerId);
+        document.getElementById('customerInfo').style.display = 'block';
+        document.getElementById('currentCustomerName').innerText = customer.name;
+        document.getElementById('currentCustomerCode').innerText = customer.code;
+        const tbody = document.getElementById('pricesBody');
+        tbody.innerHTML = '';
+        let rowCount = 0;
+        for (let product of products) {
+            if (productFilter && !product.name.toLowerCase().includes(productFilter.toLowerCase())) continue;
+            const productSizes = sizes.filter(s => s.productCode == product.code);
+            for (let size of productSizes) {
+                const specialPrice = getCustomerPrice(customerId, size.id);
+                const row = tbody.insertRow();
+                row.insertCell(0).innerText = product.name;
+                row.insertCell(1).innerText = size.sizeName;
+                row.insertCell(2).innerHTML = `<span class="default-price">${size.price.toFixed(2)}</span>`;
+                const priceCell = row.insertCell(3);
+                const input = document.createElement('input');
+                input.type = 'number'; input.step = '0.01'; input.value = specialPrice !== null ? specialPrice : '';
+                input.placeholder = 'السعر الخاص'; input.style.width = '120px'; input.style.padding = '6px'; input.style.textAlign = 'center';
+                input.setAttribute('data-sizeid', size.id);
+                priceCell.appendChild(input);
+                rowCount++;
+            }
+        }
+        if (rowCount === 0) {
+            const row = tbody.insertRow();
+            const td = row.insertCell(0);
+            td.colSpan = 4;
+            td.innerText = productFilter ? 'لا توجد منتجات بهذا الاسم' : 'لا توجد منتجات أو مقاسات';
+            td.style.textAlign = 'center';
+        }
+    }
+
+    function saveAllPrices() {
+        if (!currentCustomerId) { alert('اختر عميلاً أولاً'); return; }
+        const inputs = document.querySelectorAll('#pricesBody input');
+        let savedCount = 0;
+        for (let input of inputs) {
+            const sizeId = parseInt(input.getAttribute('data-sizeid'));
+            const priceValue = input.value.trim();
+            if (priceValue !== '' && !isNaN(parseFloat(priceValue)) && parseFloat(priceValue) > 0) {
+                setCustomerPrice(currentCustomerId, sizeId, parseFloat(priceValue));
+                savedCount++;
+            } else {
+                setCustomerPrice(currentCustomerId, sizeId, null);
+            }
+        }
+        localStorage.setItem('customer_prices', JSON.stringify(customerPrices));
+        loadPricesTable(currentProductFilter);
+        alert(`✅ تم حفظ ${savedCount} سعر خاص للعميل`);
+    }
+
+    function printPrices() {
+        if (!currentCustomerId) { alert('اختر عميلاً أولاً'); return; }
+        const customer = customers.find(c => c.id === currentCustomerId);
+        const tableContent = document.getElementById('pricesTable').cloneNode(true);
+        const customerInfoHtml = document.getElementById('customerInfo').innerHTML;
+        const printContent = `<html dir="rtl"><head><title>أسعار العميل ${customer.name}</title><style>body{font-family:Tahoma;padding:20px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #ddd;padding:8px;text-align:center;}th{background:#34495e;color:white;}</style></head><body><h2>🏷️ أسعار العميل</h2><p>تاريخ الطباعة: ${new Date().toLocaleString()}</p><div class="customer-info">${customerInfoHtml}</div>${tableContent.outerHTML}<div style="margin-top:20px;text-align:center;font-size:12px;">* الأسعار الخاصة تحل محل الأسعار الافتراضية عند إصدار فاتورة</div></body></html>`;
+        const w = window.open('', '_blank');
+        w.document.write(printContent);
+        w.document.close();
+        w.print();
+    }
+
+    document.getElementById('searchCustomerBtn').onclick = () => { loadCustomers(document.getElementById('searchCustomerInput').value); };
+    document.getElementById('resetCustomerBtn').onclick = () => { document.getElementById('searchCustomerInput').value = ''; loadCustomers(); };
+    document.getElementById('loadBtn').onclick = () => { currentProductFilter = document.getElementById('searchProductInput').value; loadPricesTable(currentProductFilter); };
+    document.getElementById('searchProductBtn').onclick = () => { currentProductFilter = document.getElementById('searchProductInput').value; loadPricesTable(currentProductFilter); };
+    document.getElementById('resetProductBtn').onclick = () => { document.getElementById('searchProductInput').value = ''; currentProductFilter = ''; loadPricesTable(); };
+    document.getElementById('saveBtn').onclick = saveAllPrices;
+    document.getElementById('printBtn').onclick = printPrices;
+    document.getElementById('customerSelect').onchange = () => { if (document.getElementById('customerSelect').value) loadPricesTable(currentProductFilter); };
+
+    window.onload = () => {
+        loadCustomers();
+    };
+</script>
+</body>
+</html>

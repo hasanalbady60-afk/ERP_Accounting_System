@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الدفعات - النظام المحاسبي</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, 'Cairo', sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1200px; margin: auto; background: white; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .top-bar { background: #16a085; color: white; padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; }
+        .back-home { background: #e74c3c; border: none; padding: 8px 20px; border-radius: 30px; color: white; cursor: pointer; font-weight: bold; }
+        .page-title { background: white; padding: 15px 25px; border-bottom: 1px solid #ddd; }
+        .page-title h1 { color: #16a085; }
+        .content { padding: 25px; }
+        .card { background: #f9f9f9; padding: 20px; border-radius: 16px; margin-bottom: 25px; }
+        .form-grid { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; align-items: flex-end; }
+        .field { flex: 1; min-width: 150px; }
+        .field label { font-size: 12px; font-weight: bold; display: block; margin-bottom: 5px; color: #2c3e50; }
+        input, select, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 14px; }
+        button { background: #3498db; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #2980b9; }
+        .btn-success { background: #27ae60; }
+        .btn-warning { background: #f39c12; }
+        .btn-danger { background: #e74c3c; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background: #34495e; color: white; }
+        @media (max-width: 700px) { .form-grid { flex-direction: column; } th, td { font-size: 12px; padding: 6px; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="top-bar">
+        <h2>💰 الخزينة / الدفعات</h2>
+        <button class="back-home" onclick="window.location.href='المبيعات.html'">↩️ رجوع</button>
+    </div>
+    <div class="page-title"><h1>💰 تسجيل دفعة جديدة</h1></div>
+    <div class="content">
+        <div class="card">
+            <div class="form-grid">
+                <div class="field"><label>🔢 رقم المستند</label><input type="text" id="docNum" readonly style="background:#e8f0fe;"></div>
+                <div class="field"><label>📅 التاريخ</label><input type="date" id="paymentDate"></div>
+                <div class="field"><label>👤 العميل</label><select id="customerSelect"></select></div>
+            </div>
+            <div class="form-grid">
+                <div class="field"><label>💰 المبلغ</label><input type="number" id="amount" step="0.01" placeholder="المبلغ"></div>
+                <div class="field"><label>🏦 نوع الحساب</label><select id="accountType"><option value="cash">خزنة</option><option value="bank">بنك</option></select></div>
+                <div class="field"><label>🏧 اختيار الحساب</label><select id="accountSelect"></select></div>
+            </div>
+            <div class="form-grid">
+                <div class="field"><label>💳 طريقة الدفع</label><select id="paymentMethod"><option value="cash">كاش</option><option value="check">شيك</option><option value="transfer">تحويل بنكي</option></select></div>
+                <div class="field"><label>📝 ملاحظات</label><input type="text" id="notes" placeholder="رقم الشيك، اسم البنك..."></div>
+            </div>
+            <div class="form-grid">
+                <div><button id="saveBtn" class="btn-success">💾 حفظ</button></div>
+                <div><button id="searchBtn" class="btn-warning">🔍 بحث</button></div>
+                <div><button id="updateBtn" class="btn-warning">✏️ تعديل</button></div>
+                <div><button id="deleteBtn" class="btn-danger">🗑️ حذف</button></div>
+                <div><button id="printBtn" class="btn-success">🖨️ طباعة</button></div>
+                <div><button id="clearBtn">🗑️ تفريغ</button></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let customers = JSON.parse(localStorage.getItem('customers_system_v2') || '[]');
+    let accounts = JSON.parse(localStorage.getItem('accounts_data') || '[]');
+    let payments = JSON.parse(localStorage.getItem('payments_data') || '[]');
+    let currentEditId = null;
+
+    function initData() {
+        if (accounts.length === 0) {
+            accounts = [
+                { id: 1, name: 'خزنة رئيسية', type: 'cash', balance: 5000 },
+                { id: 2, name: 'بنك الأهلي', type: 'bank', balance: 10000 }
+            ];
+            localStorage.setItem('accounts_data', JSON.stringify(accounts));
+        }
+    }
+
+    function getNextDocNum() {
+        if (payments.length === 0) return 1001;
+        return Math.max(...payments.map(p => p.docNum)) + 1;
+    }
+
+    function loadCustomers() {
+        const select = document.getElementById('customerSelect');
+        select.innerHTML = '<option value="">-- اختر عميل --</option>';
+        customers.forEach(c => {
+            select.innerHTML += `<option value="${c.id}" data-balance="${c.balance || 0}">${c.code} - ${c.name} (الرصيد: ${(c.balance || 0).toFixed(2)})</option>`;
+        });
+    }
+
+    function loadAccounts() {
+        const type = document.getElementById('accountType').value;
+        const select = document.getElementById('accountSelect');
+        const filtered = accounts.filter(a => a.type === type);
+        select.innerHTML = '<option value="">-- اختر حساب --</option>';
+        filtered.forEach(a => {
+            select.innerHTML += `<option value="${a.id}" data-balance="${a.balance || 0}">${a.name} (الرصيد: ${(a.balance || 0).toFixed(2)})</option>`;
+        });
+    }
+
+    function clearForm() {
+        document.getElementById('docNum').value = getNextDocNum();
+        document.getElementById('paymentDate').value = new Date().toISOString().split('T')[0];
+        document.getElementById('customerSelect').value = '';
+        document.getElementById('amount').value = '';
+        document.getElementById('accountSelect').value = '';
+        document.getElementById('paymentMethod').value = 'cash';
+        document.getElementById('notes').value = '';
+        currentEditId = null;
+    }
+
+    function savePayment() {
+        const customerId = parseInt(document.getElementById('customerSelect').value);
+        const amount = parseFloat(document.getElementById('amount').value);
+        const accountId = parseInt(document.getElementById('accountSelect').value);
+        if (!customerId) { alert('اختر عميلاً'); return; }
+        if (!amount || amount <= 0) { alert('أدخل مبلغاً صحيحاً'); return; }
+        if (!accountId) { alert('اختر حساباً'); return; }
+        const docNum = parseInt(document.getElementById('docNum').value);
+        const date = document.getElementById('paymentDate').value;
+        const method = document.getElementById('paymentMethod').value;
+        const notes = document.getElementById('notes').value;
+        const newPayment = { id: Date.now(), docNum, date, customerId, amount, accountId, paymentMethod: method, notes };
+        payments.push(newPayment);
+        localStorage.setItem('payments_data', JSON.stringify(payments));
+        const cIdx = customers.findIndex(c => c.id === customerId);
+        if (cIdx !== -1) {
+            customers[cIdx].balance = (customers[cIdx].balance || 0) - amount;
+            customers[cIdx].lastPaymentDate = date;
+            customers[cIdx].daysSinceLastPayment = 0;
+            localStorage.setItem('customers_system_v2', JSON.stringify(customers));
+        }
+        const aIdx = accounts.findIndex(a => a.id === accountId);
+        if (aIdx !== -1) {
+            accounts[aIdx].balance = (accounts[aIdx].balance || 0) + amount;
+            localStorage.setItem('accounts_data', JSON.stringify(accounts));
+        }
+        alert(`✅ تم تسجيل الدفعة رقم ${docNum}`);
+        clearForm();
+        loadCustomers();
+    }
+
+    function searchPayment() {
+        const num = prompt('أدخل رقم المستند:');
+        if (!num) return;
+        const payment = payments.find(p => p.docNum == num);
+        if (!payment) { alert('الدفعة غير موجودة'); return; }
+        document.getElementById('docNum').value = payment.docNum;
+        document.getElementById('paymentDate').value = payment.date;
+        document.getElementById('customerSelect').value = payment.customerId;
+        document.getElementById('amount').value = payment.amount;
+        document.getElementById('accountSelect').value = payment.accountId;
+        document.getElementById('paymentMethod').value = payment.paymentMethod;
+        document.getElementById('notes').value = payment.notes || '';
+        currentEditId = payment.id;
+        alert(`تم العثور على الدفعة - يمكنك التعديل أو الحذف`);
+    }
+
+    function updatePayment() {
+        if (!currentEditId) { alert('ابحث عن دفعة أولاً'); return; }
+        const customerId = parseInt(document.getElementById('customerSelect').value);
+        const amount = parseFloat(document.getElementById('amount').value);
+        const accountId = parseInt(document.getElementById('accountSelect').value);
+        if (!customerId || !amount || !accountId) { alert('املأ جميع الحقول'); return; }
+        const oldPayment = payments.find(p => p.id === currentEditId);
+        const oldAmount = oldPayment.amount;
+        const diff = amount - oldAmount;
+        const idx = payments.findIndex(p => p.id === currentEditId);
+        payments[idx] = { ...oldPayment, date: document.getElementById('paymentDate').value, amount, accountId, paymentMethod: document.getElementById('paymentMethod').value, notes: document.getElementById('notes').value };
+        localStorage.setItem('payments_data', JSON.stringify(payments));
+        const cIdx = customers.findIndex(c => c.id === customerId);
+        if (cIdx !== -1) {
+            customers[cIdx].balance = (customers[cIdx].balance || 0) - diff;
+            localStorage.setItem('customers_system_v2', JSON.stringify(customers));
+        }
+        const aIdx = accounts.findIndex(a => a.id === accountId);
+        if (aIdx !== -1) {
+            accounts[aIdx].balance = (accounts[aIdx].balance || 0) + diff;
+            localStorage.setItem('accounts_data', JSON.stringify(accounts));
+        }
+        alert('✅ تم تعديل الدفعة');
+        clearForm();
+        loadCustomers();
+        currentEditId = null;
+    }
+
+    function deletePayment() {
+        if (!currentEditId) { alert('ابحث عن دفعة أولاً'); return; }
+        if (!confirm('حذف الدفعة؟')) return;
+        const payment = payments.find(p => p.id === currentEditId);
+        payments = payments.filter(p => p.id !== currentEditId);
+        localStorage.setItem('payments_data', JSON.stringify(payments));
+        const cIdx = customers.findIndex(c => c.id === payment.customerId);
+        if (cIdx !== -1) {
+            customers[cIdx].balance = (customers[cIdx].balance || 0) + payment.amount;
+            localStorage.setItem('customers_system_v2', JSON.stringify(customers));
+        }
+        const aIdx = accounts.findIndex(a => a.id === payment.accountId);
+        if (aIdx !== -1) {
+            accounts[aIdx].balance = (accounts[aIdx].balance || 0) - payment.amount;
+            localStorage.setItem('accounts_data', JSON.stringify(accounts));
+        }
+        alert('✅ تم حذف الدفعة');
+        clearForm();
+        loadCustomers();
+        currentEditId = null;
+    }
+
+    function printPayment() {
+        const docNum = document.getElementById('docNum').value;
+        const date = document.getElementById('paymentDate').value;
+        const customerId = document.getElementById('customerSelect').value;
+        const amount = document.getElementById('amount').value;
+        const accountId = document.getElementById('accountSelect').value;
+        const method = document.getElementById('paymentMethod').value;
+        const notes = document.getElementById('notes').value;
+        if (!customerId || !amount) { alert('لا توجد دفعة للطباعة'); return; }
+        const customer = customers.find(c => c.id == customerId);
+        const account = accounts.find(a => a.id == accountId);
+        const printContent = `<html dir="rtl"><head><title>إيصال دفعة ${docNum}</title><style>body{font-family:Tahoma;padding:20px;}.receipt{border:1px solid #ddd;padding:20px;border-radius:10px;max-width:400px;margin:auto;}h2{text-align:center;}.row{display:flex;justify-content:space-between;margin:10px 0;}.label{font-weight:bold;}.total{font-size:18px;font-weight:bold;color:#27ae60;text-align:center;margin-top:20px;}</style></head><body><div class="receipt"><h2>إيصال دفعة</h2><div class="row"><span class="label">رقم الإيصال:</span><span>${docNum}</span></div><div class="row"><span class="label">التاريخ:</span><span>${date}</span></div><div class="row"><span class="label">العميل:</span><span>${customer?.name || '-'}</span></div><div class="row"><span class="label">المبلغ:</span><span>${amount} جنيه</span></div><div class="row"><span class="label">الحساب:</span><span>${account?.name || '-'}</span></div><div class="row"><span class="label">طريقة الدفع:</span><span>${method === 'cash' ? 'كاش' : method === 'check' ? 'شيك' : 'تحويل بنكي'}</span></div><div class="row"><span class="label">الملاحظات:</span><span>${notes || '-'}</span></div><div class="total">المبلغ المدفوع: ${amount} جنيه</div><div class="footer" style="text-align:center;margin-top:20px;">شكراً لتعاملكم معنا</div></div></body></html>`;
+        const w = window.open('', '_blank');
+        w.document.write(printContent);
+        w.document.close();
+        w.print();
+    }
+
+    document.getElementById('saveBtn').onclick = savePayment;
+    document.getElementById('searchBtn').onclick = searchPayment;
+    document.getElementById('updateBtn').onclick = updatePayment;
+    document.getElementById('deleteBtn').onclick = deletePayment;
+    document.getElementById('printBtn').onclick = printPayment;
+    document.getElementById('clearBtn').onclick = clearForm;
+    document.getElementById('accountType').onchange = loadAccounts;
+
+    window.onload = () => {
+        initData();
+        loadCustomers();
+        loadAccounts();
+        clearForm();
+    };
+</script>
+</body>
+</html>

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>فاتورة البيع - النظام المحاسبي</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, 'Cairo', sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1300px; margin: auto; background: white; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .top-bar { background: #1e2a3a; color: white; padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; }
+        .back-home { background: #e74c3c; border: none; padding: 8px 20px; border-radius: 30px; color: white; cursor: pointer; font-weight: bold; }
+        .page-title { background: white; padding: 15px 25px; border-bottom: 1px solid #ddd; }
+        .page-title h1 { color: #2c3e50; }
+        .content { padding: 25px; }
+        .form-grid { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; align-items: flex-end; }
+        .field { flex: 1; min-width: 150px; }
+        .field label { font-size: 12px; font-weight: bold; display: block; margin-bottom: 5px; color: #2c3e50; }
+        input, select, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 14px; }
+        button { background: #3498db; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #2980b9; }
+        .btn-success { background: #27ae60; }
+        .btn-warning { background: #f39c12; }
+        .delete-btn { background: #e74c3c; padding: 5px 10px; font-size: 12px; }
+        .add-row-btn { background: #27ae60; padding: 8px 15px; margin-top: 10px; }
+        .balance-cards { display: flex; gap: 20px; margin-bottom: 25px; flex-wrap: wrap; }
+        .balance-card { flex: 1; background: #f8f9fa; border-radius: 15px; padding: 15px 20px; text-align: center; border: 1px solid #e0e0e0; }
+        .balance-card h4 { font-size: 13px; color: #7f8c8d; margin-bottom: 8px; }
+        .balance-card .amount { font-size: 24px; font-weight: bold; color: #2c3e50; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background: #34495e; color: white; }
+        @media (max-width: 700px) { .form-grid { flex-direction: column; } th, td { font-size: 12px; padding: 6px; } .balance-card .amount { font-size: 18px; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="top-bar">
+        <h2>🧾 فاتورة البيع</h2>
+        <button class="back-home" onclick="window.location.href='المبيعات.html'">↩️ رجوع</button>
+    </div>
+    <div class="page-title"><h1>🧾 فاتورة بيع</h1></div>
+    <div class="content">
+        <div class="form-grid">
+            <div class="field"><label>🔢 رقم الفاتورة</label><input type="text" id="invoiceNum" readonly style="background:#e8f0fe;"></div>
+            <div class="field"><label>📅 التاريخ</label><input type="date" id="invoiceDate"></div>
+            <div class="field"><label>👤 العميل</label><select id="customerSelect"></select></div>
+        </div>
+        <div class="balance-cards">
+            <div class="balance-card"><h4>💰 رصيد العميل الحالي</h4><div class="amount" id="customerBalanceDisplay">0</div></div>
+            <div class="balance-card"><h4>🧾 إجمالي الفاتورة</h4><div class="amount" id="invoiceTotalDisplay">0</div></div>
+            <div class="balance-card"><h4>📊 الرصيد بعد الفاتورة</h4><div class="amount" id="balanceAfterDisplay">0</div></div>
+        </div>
+        <h4>🛒 منتجات الفاتورة</h4>
+        <div style="overflow-x: auto;"><table id="itemsTable"><thead><tr><th style="width:25%">الصنف</th><th style="width:25%">المقاس</th><th style="width:15%">العدد</th><th style="width:15%">سعر المتر</th><th style="width:10%">الإجمالي</th><th style="width:10%">حذف</th></tr></thead><tbody id="itemsBody"></tbody></table></div>
+        <button id="addItemBtn" class="add-row-btn">➕ إضافة منتج</button>
+        <div class="form-grid" style="margin-top:20px;"><div><button id="saveBtn" class="btn-success">💾 حفظ الفاتورة</button></div><div><button id="clearBtn">🗑️ تفريغ</button></div><div><button id="printBtn">🖨️ طباعة</button></div></div>
+    </div>
+</div>
+
+<script>
+    let customers = JSON.parse(localStorage.getItem('customers_system_v2') || '[]');
+    let products = JSON.parse(localStorage.getItem('products_demo') || '[]');
+    let sizes = JSON.parse(localStorage.getItem('sizes_demo') || '[]');
+    let customerPrices = JSON.parse(localStorage.getItem('customer_prices') || '[]');
+    let invoices = JSON.parse(localStorage.getItem('sales_invoices') || '[]');
+    
+    let currentItems = [];
+    let currentCustomerId = null;
+    let currentCustomerBalance = 0;
+
+    function initData() {
+        if (products.length === 0) {
+            products = [{ code: 1001, name: "لافندر" }, { code: 1002, name: "قطن" }];
+            sizes = [
+                { id: 1, productCode: 1001, sizeName: "قطعة 50×50 سم", factor: 0.25, price: 30, stock: 100 },
+                { id: 2, productCode: 1001, sizeName: "رول عرض 80 سم", factor: 0.8, price: 50, stock: 200 }
+            ];
+            localStorage.setItem('products_demo', JSON.stringify(products));
+            localStorage.setItem('sizes_demo', JSON.stringify(sizes));
+        }
+        if (customers.length === 0) {
+            customers = [
+                { id: 1, code: 1001, name: 'أحمد', balance: 500, lastPaymentDate: '2025-01-01' },
+                { id: 2, code: 1002, name: 'محمد', balance: 200, lastPaymentDate: '2025-01-15' }
+            ];
+            localStorage.setItem('customers_system_v2', JSON.stringify(customers));
+        }
+    }
+
+    function getCustomerPrice(customerId, sizeId) {
+        const cp = customerPrices.find(cp => cp.customerId == customerId && cp.sizeId == sizeId);
+        if (cp) return cp.price;
+        const size = sizes.find(s => s.id == sizeId);
+        return size ? size.price : 0;
+    }
+
+    function getNextInvoiceNum() {
+        if (invoices.length === 0) return 1001;
+        return Math.max(...invoices.map(i => i.invoiceNum)) + 1;
+    }
+
+    function loadCustomers() {
+        const select = document.getElementById('customerSelect');
+        select.innerHTML = '<option value="">-- اختر عميل --</option>';
+        customers.forEach(c => {
+            select.innerHTML += `<option value="${c.id}" data-balance="${c.balance || 0}">${c.code} - ${c.name} (الرصيد: ${(c.balance || 0).toFixed(2)})</option>`;
+        });
+    }
+
+    function calculateTotal() {
+        let total = 0;
+        for (let item of currentItems) total += item.total;
+        return total;
+    }
+
+    function updateDisplays() {
+        const total = calculateTotal();
+        document.getElementById('invoiceTotalDisplay').innerText = total.toFixed(2);
+        document.getElementById('balanceAfterDisplay').innerText = (currentCustomerBalance + total).toFixed(2);
+        document.getElementById('customerBalanceDisplay').innerText = currentCustomerBalance.toFixed(2);
+    }
+
+    function itemTotal(q, f, p) { return q * f * p; }
+
+    function addItem() {
+        currentItems.push({ id: Date.now(), productCode: "", sizeId: "", factor: 1, quantity: 1, price: 0, total: 0 });
+        refreshTable();
+    }
+
+    function refreshTable() {
+        const tbody = document.getElementById('itemsBody');
+        tbody.innerHTML = '';
+        for (let i = 0; i < currentItems.length; i++) {
+            const item = currentItems[i];
+            const row = tbody.insertRow();
+            const cellProduct = row.insertCell(0);
+            const selectProduct = document.createElement('select');
+            selectProduct.style.width = '100%';
+            selectProduct.innerHTML = '<option value="">-- اختر صنف --</option>';
+            products.forEach(p => { selectProduct.innerHTML += `<option value="${p.code}" ${item.productCode == p.code ? 'selected' : ''}>${p.code} - ${p.name}</option>`; });
+            selectProduct.onchange = (function(idx) { return function(e) {
+                currentItems[idx].productCode = e.target.value;
+                currentItems[idx].sizeId = "";
+                currentItems[idx].factor = 1;
+                currentItems[idx].price = 0;
+                refreshTable();
+                updateDisplays();
+            }; })(i);
+            cellProduct.appendChild(selectProduct);
+            const cellSize = row.insertCell(1);
+            const selectSize = document.createElement('select');
+            selectSize.style.width = '100%';
+            const filtered = sizes.filter(s => s.productCode == item.productCode);
+            if (filtered.length > 0 && item.productCode) {
+                selectSize.innerHTML = '<option value="">-- اختر مقاس --</option>';
+                filtered.forEach(s => {
+                    let price = getCustomerPrice(currentCustomerId, s.id);
+                    let priceText = price ? price : s.price;
+                    selectSize.innerHTML += `<option value="${s.id}" data-factor="${s.factor}" data-price="${s.price}" ${item.sizeId == s.id ? 'selected' : ''}>${s.sizeName} (سعر: ${priceText})</option>`;
+                });
+            } else selectSize.innerHTML = '<option value="">-- اختر صنف أولاً --</option>';
+            selectSize.onchange = (function(idx) { return function(e) {
+                const selected = e.target.selectedOptions[0];
+                const sizeId = e.target.value;
+                const factor = parseFloat(selected?.dataset.factor) || 1;
+                let price = getCustomerPrice(currentCustomerId, parseInt(sizeId));
+                if (!price) price = parseFloat(selected?.dataset.price) || 0;
+                currentItems[idx].sizeId = sizeId;
+                currentItems[idx].factor = factor;
+                currentItems[idx].price = price;
+                currentItems[idx].total = itemTotal(currentItems[idx].quantity, factor, price);
+                refreshTable();
+                updateDisplays();
+            }; })(i);
+            cellSize.appendChild(selectSize);
+            const cellQty = row.insertCell(2);
+            const inputQty = document.createElement('input');
+            inputQty.type = 'number'; inputQty.step = '0.001'; inputQty.value = item.quantity;
+            inputQty.onchange = (function(idx) { return function(e) {
+                currentItems[idx].quantity = parseFloat(e.target.value) || 0;
+                currentItems[idx].total = itemTotal(currentItems[idx].quantity, currentItems[idx].factor, currentItems[idx].price);
+                refreshTable();
+                updateDisplays();
+            }; })(i);
+            cellQty.appendChild(inputQty);
+            const cellPrice = row.insertCell(3);
+            const inputPrice = document.createElement('input');
+            inputPrice.type = 'number'; inputPrice.step = '0.01'; inputPrice.value = item.price;
+            inputPrice.onchange = (function(idx) { return function(e) {
+                currentItems[idx].price = parseFloat(e.target.value) || 0;
+                currentItems[idx].total = itemTotal(currentItems[idx].quantity, currentItems[idx].factor, currentItems[idx].price);
+                refreshTable();
+                updateDisplays();
+            }; })(i);
+            cellPrice.appendChild(inputPrice);
+            row.insertCell(4).innerText = (item.total || 0).toFixed(2);
+            const cellDel = row.insertCell(5);
+            const btnDel = document.createElement('button');
+            btnDel.innerText = 'حذف'; btnDel.className = 'delete-btn';
+            btnDel.onclick = (function(idx) { return function() { currentItems.splice(idx, 1); refreshTable(); updateDisplays(); }; })(i);
+            cellDel.appendChild(btnDel);
+        }
+        if (currentItems.length === 0) {
+            const row = tbody.insertRow();
+            const td = row.insertCell(0);
+            td.colSpan = 6;
+            td.innerText = '📭 أضف منتجات للفاتورة';
+            td.style.textAlign = 'center';
+            td.style.color = '#888';
+        }
+        updateDisplays();
+    }
+
+    function clearForm() {
+        currentItems = [];
+        currentCustomerId = null;
+        currentCustomerBalance = 0;
+        document.getElementById('customerSelect').value = '';
+        document.getElementById('invoiceNum').value = getNextInvoiceNum();
+        document.getElementById('invoiceDate').value = new Date().toISOString().split('T')[0];
+        refreshTable();
+        updateDisplays();
+    }
+
+    function saveInvoice() {
+        if (!currentCustomerId) { alert('❌ اختر عميلاً'); return; }
+        const valid = currentItems.filter(i => i.productCode && i.sizeId && i.quantity > 0 && i.price > 0);
+        if (valid.length === 0) { alert('❌ أضف منتجات'); return; }
+        const num = parseInt(document.getElementById('invoiceNum').value);
+        const date = document.getElementById('invoiceDate').value;
+        const total = calculateTotal();
+        invoices.push({ id: Date.now(), invoiceNum: num, date, customerId: currentCustomerId, total, items: JSON.parse(JSON.stringify(valid)) });
+        localStorage.setItem('sales_invoices', JSON.stringify(invoices));
+        const idx = customers.findIndex(c => c.id === currentCustomerId);
+        if (idx !== -1) {
+            customers[idx].balance = currentCustomerBalance + total;
+            localStorage.setItem('customers_system_v2', JSON.stringify(customers));
+        }
+        alert(`✅ تم حفظ الفاتورة رقم ${num}`);
+        clearForm();
+        loadCustomers();
+    }
+
+    function printInvoice() {
+        const num = document.getElementById('invoiceNum').value;
+        const date = document.getElementById('invoiceDate').value;
+        const cust = document.getElementById('customerSelect').selectedOptions[0]?.text || '-';
+        const total = calculateTotal();
+        let itemsHtml = '';
+        for (let item of currentItems) {
+            if (item.productCode && item.sizeId && item.quantity > 0) {
+                const prod = products.find(p => p.code == item.productCode);
+                const size = sizes.find(s => s.id == item.sizeId);
+                itemsHtml += `<tr><td>${prod?.name || '-'}</td><td>${size?.sizeName || '-'}</td><td>${item.quantity}</td><td>${item.price.toFixed(2)}</td><td>${item.total.toFixed(2)}</td></tr>`;
+            }
+        }
+        const printContent = `<html dir="rtl"><head><title>فاتورة ${num}</title><style>body{font-family:Tahoma;padding:20px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #ddd;padding:8px;text-align:center;}th{background:#34495e;color:white;}</style></head><body><h2>فاتورة مبيعات</h2><p>رقم: ${num} | التاريخ: ${date}</p><p>العميل: ${cust}</p><table border="1"><thead><tr><th>الصنف</th><th>المقاس</th><th>العدد</th><th>سعر المتر</th><th>الإجمالي</th></tr></thead><tbody>${itemsHtml}</tbody></table><h3>الإجمالي: ${total.toFixed(2)}</h3><h3>الرصيد بعد الفاتورة: ${(currentCustomerBalance + total).toFixed(2)}</h3></body></html>`;
+        const w = window.open('', '_blank');
+        w.document.write(printContent);
+        w.document.close();
+        w.print();
+    }
+
+    document.getElementById('customerSelect').onchange = (e) => {
+        const selected = e.target.selectedOptions[0];
+        if (selected && selected.value) {
+            currentCustomerId = parseInt(selected.value);
+            currentCustomerBalance = parseFloat(selected.dataset.balance) || 0;
+        } else {
+            currentCustomerId = null;
+            currentCustomerBalance = 0;
+        }
+        for (let item of currentItems) {
+            if (item.sizeId) {
+                let newPrice = getCustomerPrice(currentCustomerId, parseInt(item.sizeId));
+                if (!newPrice) { const size = sizes.find(s => s.id == item.sizeId); newPrice = size ? size.price : 0; }
+                item.price = newPrice;
+                item.total = itemTotal(item.quantity, item.factor, newPrice);
+            }
+        }
+        refreshTable();
+        updateDisplays();
+    };
+
+    document.getElementById('addItemBtn').onclick = addItem;
+    document.getElementById('saveBtn').onclick = saveInvoice;
+    document.getElementById('clearBtn').onclick = clearForm;
+    document.getElementById('printBtn').onclick = printInvoice;
+
+    window.onload = () => {
+        initData();
+        loadCustomers();
+        clearForm();
+    };
+</script>
+</body>
+</html>

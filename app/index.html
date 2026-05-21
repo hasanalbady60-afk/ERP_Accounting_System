@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>النظام المحاسبي</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, 'Cairo', sans-serif; background: linear-gradient(135deg, #1e2a3a 0%, #2c3e50 100%); min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .container { max-width: 1200px; width: 100%; margin: auto; }
+        .header { text-align: center; color: white; margin-bottom: 60px; }
+        .header h1 { font-size: 2.5rem; margin-bottom: 10px; }
+        .header p { font-size: 1rem; opacity: 0.8; }
+        .main-icons { display: flex; justify-content: center; gap: 40px; flex-wrap: wrap; }
+        .icon-card { background: white; width: 250px; padding: 40px 20px; border-radius: 30px; text-align: center; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 10px 30px rgba(0,0,0,0.2); border: 2px solid transparent; }
+        .icon-card:hover { transform: translateY(-10px); border-color: #27ae60; }
+        .icon-card .icon { font-size: 4rem; margin-bottom: 15px; }
+        .icon-card h2 { font-size: 1.5rem; color: #2c3e50; margin-bottom: 10px; }
+        .icon-card p { font-size: 0.85rem; color: #7f8c8d; }
+        .icon-card.sales:hover { border-color: #3498db; }
+        @media (max-width: 768px) { .main-icons { gap: 20px; } .icon-card { width: 200px; padding: 30px 15px; } .icon-card .icon { font-size: 3rem; } .icon-card h2 { font-size: 1.2rem; } .header h1 { font-size: 1.8rem; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 النظام المحاسبي المتكامل</h1>
+            <p>اختر القسم الذي تريد العمل عليه</p>
+        </div>
+        <div class="main-icons">
+            <div class="icon-card sales" onclick="window.location.href='المبيعات.html'">
+                <div class="icon">🛒</div>
+                <h2>المبيعات</h2>
+                <p>العملاء • فواتير البيع • مرتجعات • دفعات • كشوفات</p>
+            </div>
+            <div class="icon-card purchases" onclick="alert('سيتم إضافة نظام المشتريات لاحقاً')">
+                <div class="icon">📦</div>
+                <h2>المشتريات</h2>
+                <p>قيد التطوير</p>
+            </div>
+            <div class="icon-card reports" onclick="alert('سيتم إضافة نظام التقارير لاحقاً')">
+                <div class="icon">📊</div>
+                <h2>التقارير</h2>
+                <p>قيد التطوير</p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
